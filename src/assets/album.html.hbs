@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset='utf-8'>
+    <meta http-equiv='X-UA-Compatible' content='IE=edge'>
+    <title>{{title}}</title>
+    <meta name='viewport' content='width=device-width, initial-scale=1'>
+    <link rel='stylesheet' type='text/css' media='screen' href='/static/ps.css'>
+    <link rel='stylesheet' type='text/css' media='screen' href='/static/main.css'>
+    <link rel='stylesheet' type='text/css' media='screen' href='/static/album.css'>
+
+</head>
+<body>
+    <main>
+        <div class="header-container">
+            <h1>
+                {%- if parent -%}
+                <a href="..">{{parent}}</a>
+                /
+                {%- endif -%}
+                {{-title-}}
+            </h1>
+            {% if archive_name -%}
+            <a class="btn" href="{{archive_name}}">Download</a>
+            {%- endif -%}
+        </div>
+        {%- if albums|length > 0 %}
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            {% for a in albums %}
+            <div>
+                <a href="{{a.slug}}" class="album-link">
+                    <img alt="{{a.title}}" src="{{a.slug}}/thumbnails/{{a.cover_image}}" lazy="true" class="album-cover">
+                    <div><h2>{{a.title}}</h2></div>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+        {%- endif -%}
+        
+        {% if images|length > 0 -%}
+        <ul class="photo-grid" id="gallery">
+            {% for img in images %}
+            <li style="flex-grow: {{img.ratio}}; flex-basis: {{img.flex_basis}}px;">
+                <a data-pswp-width="{{img.image_width}}" data-pswp-height="{{img.image_height}}" href="{{img.file_name}}" class="img">
+                    <img alt="{{img.name}}" src="thumbnails/{{img.file_name}}" data-src="thumbnails/{{img.file_name}}" class="lazy">
+                </a>
+            </li>
+            {% endfor %}
+            <li class="photo-grid-fake" style="flex-basis: 266.667px; flex-grow: 1.33333;"></li>
+            <li class="photo-grid-fake" style="flex-basis: 266.667px; flex-grow: 1.33333;"></li>
+            <li class="photo-grid-fake" style="flex-basis: 266.667px; flex-grow: 1.33333;"></li>
+            <li class="photo-grid-fake" style="flex-basis: 266.667px; flex-grow: 1.33333;"></li>
+            <li class="photo-grid-fake" style="flex-basis: 266.667px; flex-grow: 1.33333;"></li>
+            <li class="photo-grid-fake" style="flex-basis: 266.667px; flex-grow: 1.33333;"></li>
+            <li class="photo-grid-fake" style="flex-basis: 266.667px; flex-grow: 1.33333;"></li>
+            <li class="photo-grid-fake" style="flex-basis: 266.667px; flex-grow: 1.33333;"></li>
+            <li class="photo-grid-fake" style="flex-basis: 266.667px; flex-grow: 1.33333;"></li>
+            <li class="photo-grid-fake" style="flex-basis: 266.667px; flex-grow: 1.33333;"></li>
+        </ul>
+        {% endif %}
+    </main>
+</body>
+{% if images|length > 0 %}
+<script src="/static/album.js"></script>
+<script type="module">
+    import PhotoSwipeLightbox from '/static/ps-light.esm.min.js';
+    
+    const lightbox = new PhotoSwipeLightbox({
+      gallery: '#gallery',
+      children: 'a',
+      pswpModule: () => import('/static/ps.esm.min.js')
+   });
+    lightbox.init();
+</script>
+{% endif %}
+</html>

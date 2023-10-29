@@ -1,0 +1,33 @@
+html {
+    font-family: Roboto,Helvetica Neue Light,Helvetica Neue,Helvetica,Arial,Lucida Grande,sans-serif;
+    box-sizing: border-box;
+}
+body {
+    box-sizing: border-box;
+    padding: 40px;
+}
+
+.btn {
+    padding: 10px;
+    background: #3f51b5;
+    color: white;
+    text-decoration: unset;
+    border-radius: 4px;
+}
+a:hover, a, a:active, a:visited {
+    text-decoration: unset;
+    color: unset;
+}
+main {
+    max-width: 1600px;
+    margin: auto;
+}
+
+.header-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.header-container h1 {
+    display: inline-block;
+}

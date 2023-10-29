@@ -1,0 +1,42 @@
+.photo-grid {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0;
+  list-style: none;
+}
+.photo-grid img {
+  width: 100%;
+}
+.photo-grid > li {
+  position: relative;
+  margin: 2px;
+  line-height: 0;
+  cursor: pointer;
+}
+.photo-grid > .photo-grid-fake {
+  margin: 0 2px;
+  display: initial;
+}
+
+.album-cover {
+  width: 250px;
+  height: 250px;
+  object-fit: cover;
+  border-radius: 8px 8px 0 0;
+}
+
+.album-link {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 250px;
+  align-items: center;
+}
+
+.album-link>div {
+  border: 1px solid gray;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+  width: 248px;
+  text-align: center;
+}
