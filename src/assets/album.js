@@ -1,16 +1,10 @@
-document.addEventListener("DOMContentLoaded", function() {
-  const imageObserver = new IntersectionObserver((entries, imgObserver) => {
-      entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-              const lazyImage = entry.target
-              lazyImage.src = lazyImage.dataset.src
-              lazyImage.classList.remove("lazy");
-              imgObserver.unobserve(lazyImage);
-          }
-      })  
-  }, {rootMargin: '1600px 0px 1200px 0px'});
-  const arr = document.querySelectorAll('img.lazy')
-  arr.forEach((v) => {
-      imageObserver.observe(v);
-  })
-})
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".gallery-img").forEach(img => {
+        const reveal = () => img.classList.add("loaded");
+        if (img.complete && img.naturalWidth > 0) {
+            reveal();
+        } else {
+            img.addEventListener("load", reveal, { once: true });
+        }
+    });
+});
