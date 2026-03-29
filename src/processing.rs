@@ -30,6 +30,9 @@ pub struct ProcessingOptions {
     pub format: OutputType,
     #[arg(short, long, value_name = "THREADS", default_value_t = 2)]
     pub concurrency: i32,
+    /// Print one line per image instead of updating in place
+    #[arg(long)]
+    pub lines: bool,
 }
 
 #[derive(Serialize)]
@@ -73,9 +76,8 @@ fn save_to_disk(image: &VipsImage, app: &VipsApp, output_type: OutputType, outpu
         OutputType::Jpg => format!("{}[Q=90,interlace]", output_path_str),
         OutputType::Webp => format!("{}[Q=90]", output_path_str),
     };
-    match image.image_write_to_file(&path_with_opts) {
-        Err(_) => eprintln!("save error: {}", app.error_buffer().unwrap()),
-        Ok(_) => println!("saved: {}", output_path_str),
+    if let Err(_) = image.image_write_to_file(&path_with_opts) {
+        eprintln!("save error: {}", app.error_buffer().unwrap());
     }
 }
 
@@ -113,10 +115,7 @@ pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsAp
     };
 
     if is_portrait {
-        println!("{} -> portrait ({})", file_path_str, orientation);
         image = ops::rotate(&image, 90.0).ok()?;
-    } else {
-        println!("{} -> landscape {}", file_path_str, orientation);
     }
 
     // Dimensions after rotation, before scaling
