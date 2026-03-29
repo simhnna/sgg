@@ -35,12 +35,19 @@ cargo build --release
 ## Usage
 
 ```bash
-sgg --input <photos_dir> --output <output_dir>
+sgg generate --input <photos_dir> --output <output_dir>
 ```
 
 Open `output/index.html` in a browser, or serve the output directory with any static file server.
 
-### Options
+### Commands
+
+| Command | Description |
+|---------|-------------|
+| `generate` | Generate a static photo gallery |
+| `extract-templates` | Extract bundled templates to a directory for customization |
+
+### Generate options
 
 | Flag | Short | Default | Description |
 |------|-------|---------|-------------|
@@ -51,18 +58,31 @@ Open `output/index.html` in a browser, or serve the output directory with any st
 | `--lines` | | | Print one line per image instead of updating in place |
 | `--zip-originals` | | | Add a download link with original images per album |
 | `--zip-scaled` | | | Add a download link with processed images per album |
+| `--template` | | | Directory of custom templates/assets to override bundled defaults |
 
 ### Examples
 
 Basic gallery:
 ```bash
-sgg -i ~/Pictures -o ~/gallery
+sgg generate -i ~/Pictures -o ~/gallery
 ```
 
 With download archives and jpg output:
 ```bash
-sgg -i ~/Pictures -o ~/gallery --format jpg --zip-originals --zip-scaled
+sgg generate -i ~/Pictures -o ~/gallery --format jpg --zip-originals --zip-scaled
 ```
+
+### Customizing templates
+
+Extract the bundled templates to a directory, edit what you want, then pass the directory with `--template`:
+
+```bash
+sgg extract-templates ./my-templates
+# edit my-templates/album.html.hbs, my-templates/main.css, etc.
+sgg generate -i ~/Pictures -o ~/gallery --template ./my-templates
+```
+
+Only files present in the template directory override their bundled counterparts — you don't need to include files you haven't changed. Overridable files: `album.html.hbs`, `album.css`, `main.css`, `album.js`, `ps.css`, `ps.esm.min.js`, `ps-light.esm.min.js`, `placeholder.png`.
 
 ## Input Structure
 

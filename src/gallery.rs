@@ -107,7 +107,7 @@ pub fn process_dir(
             Some(&dir_name),
             progress,
         );
-        template::template_album(&sub_album, &subdir_output);
+        template::template_album(&sub_album, &subdir_output, options.template.as_deref().map(std::path::Path::new));
 
         let cover_image = sub_album.images.first()
             .map(|img| img.file_name.clone())

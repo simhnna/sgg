@@ -1,7 +1,7 @@
 use libvips::{ops, VipsImage, VipsApp};
 use std::path::Path;
 use serde::Serialize;
-use clap::Parser;
+use clap::Args;
 
 
 #[derive(PartialEq, Clone, Copy, clap::ValueEnum)]
@@ -19,8 +19,7 @@ impl std::fmt::Display for OutputType {
     }
 }
 
-#[derive(Parser)]
-#[command(author, version, about, long_about = None)]
+#[derive(Args)]
 pub struct ProcessingOptions {
     #[arg(short, long, value_name = "INPUT DIRECTORY")]
     pub input: String,
@@ -39,6 +38,9 @@ pub struct ProcessingOptions {
     /// Generate a zip archive of scaled images for each album
     #[arg(long)]
     pub zip_scaled: bool,
+    /// Directory containing custom templates/assets to override bundled defaults
+    #[arg(long, value_name = "TEMPLATE DIRECTORY")]
+    pub template: Option<String>,
 }
 
 #[derive(Serialize)]

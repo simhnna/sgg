@@ -6,10 +6,13 @@ Rust CLI that converts image directories into static HTML photo galleries.
 
 ```bash
 cargo build --release
-cargo run -- -i <input_dir> -o <output_dir> [options]
+cargo run -- generate -i <input_dir> -o <output_dir> [options]
+cargo run -- extract-templates <dir>
 ```
 
-## CLI Options
+## CLI Commands
+
+### `generate`
 
 | Flag | Short | Default | Description |
 |------|-------|---------|-------------|
@@ -20,6 +23,11 @@ cargo run -- -i <input_dir> -o <output_dir> [options]
 | `--lines` | | false | Print one line per image instead of updating in place |
 | `--zip-originals` | | false | Create `{album}-originals.zip` per album with original images |
 | `--zip-scaled` | | false | Create `{album}-scaled.zip` per album with processed images |
+| `--template` | | | Directory of custom templates/assets overriding bundled defaults |
+
+### `extract-templates <path>`
+
+Writes all bundled templates and assets to `<path>`. Files present in that directory are used instead of their bundled counterparts when passed via `--template`.
 
 ## Project Structure
 
