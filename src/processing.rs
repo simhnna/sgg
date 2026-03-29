@@ -1,15 +1,13 @@
-
-
 use libvips::{ops, VipsImage, VipsApp};
 use std::path::Path;
 use serde::Serialize;
 use clap::Parser;
 
 
-#[derive(PartialEq, Clone, Copy,clap::ValueEnum,)]
+#[derive(PartialEq, Clone, Copy, clap::ValueEnum)]
 pub enum OutputType {
     Jpg,
-    Webp
+    Webp,
 }
 
 impl std::fmt::Display for OutputType {
@@ -24,37 +22,39 @@ impl std::fmt::Display for OutputType {
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
 pub struct ProcessingOptions {
-    #[arg(short, long, value_name="INPUT DIRECTORY")]
+    #[arg(short, long, value_name = "INPUT DIRECTORY")]
     pub input: String,
-    #[arg(short, long, value_name="OUTPUT DIRECTORY")]
+    #[arg(short, long, value_name = "OUTPUT DIRECTORY")]
     pub output: String,
-    #[arg(value_enum, short, long, value_name="jpg | webp", default_value_t=OutputType::Webp)]
+    #[arg(value_enum, short, long, value_name = "jpg | webp", default_value_t = OutputType::Webp)]
     pub format: OutputType,
-    #[arg(short, long, value_name="THREADS", default_value_t = 2)]
+    #[arg(short, long, value_name = "THREADS", default_value_t = 2)]
     pub concurrency: i32,
+    /// Print one line per image instead of updating in place
+    #[arg(long)]
+    pub lines: bool,
 }
 
 #[derive(Serialize)]
 pub struct ProcessedImage {
-    ratio: f32,
-    flex_basis: f32,
-    image_width: i32,
-    image_height: i32,
-    name: String,
-    file_name: String,
-    thumbnail: String,
+    pub ratio: f32,
+    pub flex_basis: f32,
+    pub image_width: i32,
+    pub image_height: i32,
+    pub name: String,
+    pub file_name: String,
+    pub thumbnail: String,
 }
 
 
-fn output_image_path<'a>(input_path: &Path, output_dir: &Path, output_type: OutputType) -> std::path::PathBuf {
+fn output_image_path(input_path: &Path, output_dir: &Path, output_type: OutputType) -> std::path::PathBuf {
     let name = input_path.file_stem().unwrap();
     let mut result_path = output_dir.join(name);
     match output_type {
         OutputType::Jpg => result_path.set_extension("jpeg"),
         OutputType::Webp => result_path.set_extension("webp"),
     };
-    return result_path;
-
+    result_path
 }
 
 fn create_thumbnail(img: &VipsImage, app: &VipsApp, output_type: OutputType, output_dir: &Path, image_path: &Path) {
@@ -64,114 +64,97 @@ fn create_thumbnail(img: &VipsImage, app: &VipsApp, output_type: OutputType, out
     }
     match ops::thumbnail_image(img, 200) {
         Ok(result) => save_to_disk(&result, app, output_type, output_path.to_str().unwrap()),
-        Err(_) => println!("error: {}", app.error_buffer().unwrap()),
+        Err(_) => eprintln!("thumbnail error: {}", app.error_buffer().unwrap()),
     }
 }
 
 fn save_to_disk(image: &VipsImage, app: &VipsApp, output_type: OutputType, output_path_str: &str) {
-    let res = match output_type {
-        OutputType::Jpg => {
-            let jpg_options = ops::JpegsaveOptions {
-                q: 90,
-                background: vec![255.0],
-                strip: true,
-                optimize_coding: true,
-                optimize_scans: true,
-                interlace: true,
-                ..ops::JpegsaveOptions::default()
-            };
-            ops::jpegsave_with_opts(image, output_path_str,  &jpg_options)
-        },
-        OutputType::Webp => {
-            let webpsave_options = ops::WebpsaveOptions {
-                q: 90,
-                background: vec![255.0],
-                strip: true,
-                ..ops::WebpsaveOptions::default()
-            };
-            ops::webpsave_with_opts(image, output_path_str, &webpsave_options)
-        },
+    // Use libvips's filename-option syntax (e.g. "out.webp[Q=90]") to set quality
+    // without going through the options structs, which contain fields (target-size)
+    // that older libvips builds don't recognise.
+    let path_with_opts = match output_type {
+        OutputType::Jpg => format!("{}[Q=90,interlace]", output_path_str),
+        OutputType::Webp => format!("{}[Q=90]", output_path_str),
     };
-    match res {
-        Err(_) => println!("error: {}", app.error_buffer().unwrap()),
-        Ok(_) => println!("Great Success!")
+    if let Err(_) = image.image_write_to_file(&path_with_opts) {
+        eprintln!("save error: {}", app.error_buffer().unwrap());
     }
 }
 
-pub fn convert_image<'a>(file_path: &Path, options: &'a ProcessingOptions, app: &'a VipsApp, output_dir: &Path) -> ProcessedImage {
-    let file_path_str = file_path.to_str().unwrap();
+pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsApp, output_dir: &Path) -> Option<ProcessedImage> {
+    let file_path_str = file_path.to_str()?;
     let output_path = output_image_path(file_path, output_dir, options.format);
-    
-    let output_path_str = output_path.to_str().unwrap();
+    let magic_number = 1280i32;
 
-    let magic_number = 1280;
-
-    let mut image = VipsImage::new_from_file(file_path_str).unwrap();
-    
-    create_thumbnail(&image, app, options.format, output_dir, file_path);
-    let mut scale: f64  = 0.0;
-    let orientation = image.get_orientation();
-    if orientation == 6 || orientation == 8 || orientation == 5 || orientation == 7 {
-        println!("{} -> portrait ({})", file_path_str, orientation);
-        // portrait
-        if image.get_height() > magic_number {
-            scale = (magic_number / image.get_height()) as f64;
+    let mut image = match VipsImage::new_from_file(file_path_str) {
+        Ok(img) => img,
+        Err(_) => {
+            eprintln!("failed to load: {}", file_path_str);
+            return None;
         }
-        image = ops::rotate(&image, 90.0).unwrap();
-    } else {
-        // square or landscape
-        println!("{} -> landscape {}", file_path_str, orientation);
-
-        if image.get_width() > magic_number {
-            scale = (magic_number / image.get_width()) as f64;
-        }
-    }
-    let ratio = (image.get_width()) as f32 / (image.get_height() as f32);
-    let result = ProcessedImage {
-        file_name: output_path.file_name().unwrap().to_str().unwrap().to_owned(),
-        ratio: ratio,
-        flex_basis: (200) as f32 * ratio,
-        image_height: image.get_height(),
-        image_width: image.get_width(),
-        name: String::from(""),
-        thumbnail: String::from("")
     };
+
+    create_thumbnail(&image, app, options.format, output_dir, file_path);
+
+    let orientation = image.get_orientation();
+    let is_portrait = matches!(orientation, 5 | 6 | 7 | 8);
+
+    // Fix: use floating-point division (original code used integer division, always producing 0)
+    let scale: f64 = if is_portrait {
+        if image.get_height() > magic_number {
+            magic_number as f64 / image.get_height() as f64
+        } else {
+            1.0
+        }
+    } else {
+        if image.get_width() > magic_number {
+            magic_number as f64 / image.get_width() as f64
+        } else {
+            1.0
+        }
+    };
+
+    if is_portrait {
+        image = ops::rotate(&image, 90.0).ok()?;
+    }
+
+    // Dimensions after rotation, before scaling
+    let rotated_width = image.get_width();
+    let rotated_height = image.get_height();
+    let ratio = rotated_width as f32 / rotated_height as f32;
+
+    // Final dimensions for PhotoSwipe metadata
+    let (final_width, final_height) = if scale != 1.0 {
+        (
+            (rotated_width as f64 * scale).round() as i32,
+            (rotated_height as f64 * scale).round() as i32,
+        )
+    } else {
+        (rotated_width, rotated_height)
+    };
+
+    let file_name = output_path.file_name()?.to_str()?.to_owned();
+
+    let result = ProcessedImage {
+        ratio,
+        flex_basis: 200.0_f32 * ratio,
+        image_width: final_width,
+        image_height: final_height,
+        name: String::new(),
+        thumbnail: file_name.clone(),
+        file_name,
+    };
+
     if output_path.exists() {
-        return result;
+        return Some(result);
     }
 
-    if scale != 0.0 {
-        image = ops::resize(&image, scale).unwrap();
+    if scale != 1.0 {
+        image = ops::resize(&image, scale).ok()?;
     }
 
-    save_to_disk(&image, app, options.format, output_path_str);
-    if options.format == OutputType::Jpg {
-        //optional parameters
-        let jpg_options = ops::JpegsaveOptions {
-            q: 90,
-            background: vec![255.0],
-            strip: true,
-            optimize_coding: true,
-            optimize_scans: true,
-            interlace: true,
-            ..ops::JpegsaveOptions::default()
-        };
-        match ops::jpegsave_with_opts(&image, output_path_str,  &jpg_options) {
-            Err(_) => println!("error: {}", app.error_buffer().unwrap()),
-            Ok(_) => println!("Great Success!")
-        }
+    // Fix: was calling save_to_disk AND then duplicating the entire save block below it
+    save_to_disk(&image, app, options.format, output_path.to_str()?);
 
-    } else if options.format == OutputType::Webp {
-        let webpsave_options = ops::WebpsaveOptions {
-            q: 90,
-            background: vec![255.0],
-            strip: true,
-            ..ops::WebpsaveOptions::default()
-        };
-        match ops::webpsave_with_opts(&image, output_path_str, &webpsave_options) {
-            Err(_) => println!("error: {}", app.error_buffer().unwrap()),
-            Ok(_) => println!("Great Success!")
-        }
-    }
-    return result;
+    Some(result)
 }
