@@ -48,8 +48,14 @@ fn process_dir(
         .unwrap_or("Gallery")
         .to_string();
 
-    // Build relative path from this page's directory back to the static assets root
-    let static_prefix = format!("{}static", "../".repeat(depth));
+    // Build relative path from this page's directory back to the static assets root.
+    // Must start with "./" or "../" so ES module imports treat it as a relative URL
+    // (bare specifiers like "static/foo.js" are not valid in import statements).
+    let static_prefix = if depth == 0 {
+        "./static".to_string()
+    } else {
+        format!("{}static", "../".repeat(depth))
+    };
 
     let mut album = template::AlbumContext {
         title: dir_name.clone(),

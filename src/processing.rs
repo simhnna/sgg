@@ -66,23 +66,14 @@ fn create_thumbnail(img: &VipsImage, app: &VipsApp, output_type: OutputType, out
 }
 
 fn save_to_disk(image: &VipsImage, app: &VipsApp, output_type: OutputType, output_path_str: &str) {
-    let res = match output_type {
-        OutputType::Jpg => {
-            let opts = ops::JpegsaveOptions {
-                q: 90,
-                ..ops::JpegsaveOptions::default()
-            };
-            ops::jpegsave_with_opts(image, output_path_str, &opts)
-        }
-        OutputType::Webp => {
-            let opts = ops::WebpsaveOptions {
-                q: 90,
-                ..ops::WebpsaveOptions::default()
-            };
-            ops::webpsave_with_opts(image, output_path_str, &opts)
-        }
+    // Use libvips's filename-option syntax (e.g. "out.webp[Q=90]") to set quality
+    // without going through the options structs, which contain fields (target-size)
+    // that older libvips builds don't recognise.
+    let path_with_opts = match output_type {
+        OutputType::Jpg => format!("{}[Q=90,interlace]", output_path_str),
+        OutputType::Webp => format!("{}[Q=90]", output_path_str),
     };
-    match res {
+    match image.image_write_to_file(&path_with_opts) {
         Err(_) => eprintln!("save error: {}", app.error_buffer().unwrap()),
         Ok(_) => println!("saved: {}", output_path_str),
     }
