@@ -18,8 +18,10 @@ pub struct AlbumContext {
     pub title: String,
     /// Parent album title for breadcrumb navigation
     pub parent: String,
-    /// Name of downloadable archive file (empty = no download button)
-    pub archive_name: String,
+    /// Name of downloadable archive of original images (empty = no button)
+    pub archive_originals: String,
+    /// Name of downloadable archive of scaled images (empty = no button)
+    pub archive_scaled: String,
     /// Relative path prefix to the static assets dir (e.g. "static" or "../static")
     pub static_prefix: String,
     pub images: Vec<ProcessedImage>,

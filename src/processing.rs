@@ -33,6 +33,12 @@ pub struct ProcessingOptions {
     /// Print one line per image instead of updating in place
     #[arg(long)]
     pub lines: bool,
+    /// Generate a zip archive of original images for each album
+    #[arg(long)]
+    pub zip_originals: bool,
+    /// Generate a zip archive of scaled images for each album
+    #[arg(long)]
+    pub zip_scaled: bool,
 }
 
 #[derive(Serialize)]

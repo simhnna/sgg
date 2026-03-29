@@ -83,3 +83,9 @@ h2 {
 .btn:hover {
     background: var(--accent-hover);
 }
+
+.download-btns {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+}

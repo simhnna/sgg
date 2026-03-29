@@ -51,7 +51,7 @@ impl Progress {
                         let mut s = shared2.lock().unwrap();
                         let spinner = SPINNER[s.spinner_idx % SPINNER.len()];
                         s.spinner_idx += 1;
-                        let line = format!("\r{} {:>width$}/{} {}\x1b[K",
+                        let line = format!("\r{} {:>width$}/{} processing {}\x1b[K",
                             spinner, s.current, s.total, s.path, width = s.width);
                         drop(s);
                         print!("{}", line);
@@ -80,8 +80,25 @@ impl Progress {
 
     pub fn stop(&mut self, path: &str) {
         if self.lines_mode {
-            println!("{:>width$}/{} {}", self.current, self.total, path, width = self.width);
+            println!("{:>width$}/{} processing {}", self.current, self.total, path, width = self.width);
         } else {
+            self.active.store(false, Ordering::Relaxed);
+        }
+    }
+
+    pub fn status(&mut self, msg: &str) {
+        if self.lines_mode {
+            println!("{:>width$}/{} {}", self.current, self.total, msg, width = self.width);
+        } else {
+            let mut s = self.shared.lock().unwrap();
+            s.path = msg.to_string();
+            drop(s);
+            self.active.store(true, Ordering::Relaxed);
+        }
+    }
+
+    pub fn clear_status(&mut self) {
+        if !self.lines_mode {
             self.active.store(false, Ordering::Relaxed);
         }
     }

@@ -17,8 +17,15 @@
                 {%- endif -%}
                 {{- title -}}
             </h1>
-            {%- if archive_name %}
-            <a class="btn" href="{{archive_name}}">Download</a>
+            {%- if archive_originals or archive_scaled %}
+            <div class="download-btns">
+                {%- if archive_originals %}
+                <a class="btn" href="{{archive_originals}}">Download Originals</a>
+                {%- endif %}
+                {%- if archive_scaled %}
+                <a class="btn" href="{{archive_scaled}}">Download</a>
+                {%- endif %}
+            </div>
             {%- endif %}
         </header>
 

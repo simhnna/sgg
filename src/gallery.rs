@@ -1,4 +1,4 @@
-use std::{fs, path::Path};
+use std::{fs, io::Write, path::{Path, PathBuf}};
 use libvips::VipsApp;
 use crate::processing::{self, ProcessingOptions};
 use crate::progress::Progress;
@@ -59,7 +59,8 @@ pub fn process_dir(
 
     let mut album = template::AlbumContext {
         title: dir_name.clone(),
-        archive_name: String::new(),
+        archive_originals: String::new(),
+        archive_scaled: String::new(),
         images: Vec::new(),
         parent: parent_title.unwrap_or("").to_string(),
         albums: Vec::new(),
@@ -119,11 +120,16 @@ pub fn process_dir(
         });
     }
 
+    let mut original_image_files: Vec<PathBuf> = Vec::new();
+
     for entry in files {
         if !is_image_file(&entry.path()) {
             continue;
         }
         let file_path = entry.path();
+        if options.zip_originals {
+            original_image_files.push(file_path.clone());
+        }
         let path_str = file_path.to_str().unwrap_or("").to_string();
         progress.start(&path_str);
         let img = processing::convert_image(file_path.as_path(), options, app, output_path);
@@ -133,5 +139,53 @@ pub fn process_dir(
         }
     }
 
+    if options.zip_originals && !original_image_files.is_empty() {
+        let zip_name = format!("{}-originals.zip", dir_name);
+        progress.status(&format!("creating {}", zip_name));
+        create_zip(&original_image_files, &output_path.join(&zip_name));
+        progress.clear_status();
+        album.archive_originals = zip_name;
+    }
+
+    if options.zip_scaled && !album.images.is_empty() {
+        let zip_name = format!("{}-scaled.zip", dir_name);
+        let scaled_paths: Vec<PathBuf> = album.images.iter()
+            .map(|img| output_path.join(&img.file_name))
+            .collect();
+        progress.status(&format!("creating {}", zip_name));
+        create_zip(&scaled_paths, &output_path.join(&zip_name));
+        progress.clear_status();
+        album.archive_scaled = zip_name;
+    }
+
     album
+}
+
+fn create_zip(file_paths: &[PathBuf], zip_path: &Path) {
+    let zip_file = match fs::File::create(zip_path) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("error creating zip {}: {}", zip_path.display(), e);
+            return;
+        }
+    };
+    let mut zip = zip::ZipWriter::new(zip_file);
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Stored);
+
+    for path in file_paths {
+        let file_name = match path.file_name().and_then(|n| n.to_str()) {
+            Some(n) => n.to_string(),
+            None => continue,
+        };
+        if let Err(e) = zip.start_file(&file_name, options) {
+            eprintln!("zip error for {}: {}", file_name, e);
+            continue;
+        }
+        match fs::read(path) {
+            Ok(data) => { let _ = zip.write_all(&data); }
+            Err(e) => eprintln!("read error for {}: {}", path.display(), e),
+        }
+    }
+    let _ = zip.finish();
 }
