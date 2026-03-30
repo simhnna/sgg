@@ -25,9 +25,12 @@ body {
     margin: 0;
     padding: 28px 24px 48px;
     min-height: 100vh;
+    display: flex;
+    flex-direction: column;
 }
 
 main {
+    flex: 1;
     max-width: 1600px;
     margin: 0 auto;
 }
@@ -88,4 +91,21 @@ h2 {
     display: flex;
     gap: 8px;
     flex-shrink: 0;
+}
+
+.site-footer {
+    text-align: center;
+    margin-top: 48px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    opacity: 0.5;
+}
+
+.site-footer a {
+    color: inherit;
+    transition: opacity 0.15s;
+}
+
+.site-footer a:hover {
+    opacity: 2;
 }

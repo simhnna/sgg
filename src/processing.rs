@@ -73,7 +73,7 @@ fn output_image_path(input_path: &Path, output_dir: &Path, output_type: OutputTy
 
 fn create_thumbnail(img: &VipsImage, app: &VipsApp, output_type: OutputType, output_dir: &Path, image_path: &Path, index: Option<usize>) {
     let output_path = output_image_path(image_path, output_dir.join("thumbnails").as_path(), output_type, index);
-    if output_path.exists() {
+    if index.is_none() && output_path.exists() {
         return;
     }
     // For panoramas (aspect ratio > 2:1), scale by height so the thumbnail isn't tiny.
@@ -109,7 +109,7 @@ pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsAp
     let file_path_str = file_path.to_str()?;
     let rename_index = if options.rename_to_numbers { Some(index) } else { None };
     let output_path = output_image_path(file_path, output_dir, options.format, rename_index);
-    let mut image = match VipsImage::new_from_file(file_path_str) {
+    let image = match VipsImage::new_from_file(file_path_str) {
         Ok(img) => img,
         Err(_) => {
             eprintln!("failed to load: {}", file_path_str);
@@ -117,10 +117,14 @@ pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsAp
         }
     };
 
+    // Apply EXIF orientation so the image is physically rotated/flipped before
+    // any further processing or stripping of metadata.
+    let mut image = ops::autorot(&image).unwrap_or(image);
+
     create_thumbnail(&image, app, options.format, output_dir, file_path, rename_index);
 
-    let orientation = image.get_orientation();
-    let is_portrait = matches!(orientation, 5 | 6 | 7 | 8);
+    // After autorot the dimensions already reflect the correct orientation.
+    let is_portrait = image.get_height() > image.get_width();
 
     // Use a larger cap for panoramas (aspect > 2:1) so they retain more detail.
     let aspect = image.get_width() as f64 / image.get_height() as f64;
@@ -140,11 +144,7 @@ pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsAp
         }
     };
 
-    if is_portrait {
-        image = ops::rotate(&image, 90.0).ok()?;
-    }
-
-    // Dimensions after rotation, before scaling
+    // Dimensions before scaling
     let rotated_width = image.get_width();
     let rotated_height = image.get_height();
     let ratio = rotated_width as f32 / rotated_height as f32;
@@ -171,7 +171,7 @@ pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsAp
         file_name,
     };
 
-    if output_path.exists() {
+    if rename_index.is_none() && output_path.exists() {
         return Some(result);
     }
 
