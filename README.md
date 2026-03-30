@@ -120,4 +120,4 @@ gallery/
     birthday.webp
 ```
 
-Images are scaled to a maximum of 1280px on the long edge. Thumbnails are 200px.
+Images are scaled to a maximum of 1280px on the long edge (2560px for panoramas with aspect ratio > 2:1). Thumbnails are 200px (panorama thumbnails scale to 400px height instead).
