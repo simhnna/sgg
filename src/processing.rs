@@ -41,6 +41,9 @@ pub struct ProcessingOptions {
     /// Directory containing custom templates/assets to override bundled defaults
     #[arg(long, value_name = "TEMPLATE DIRECTORY")]
     pub template: Option<String>,
+    /// Rename output files to sequential numbers (1.webp, 2.webp, …)
+    #[arg(long)]
+    pub rename_to_numbers: bool,
 }
 
 #[derive(Serialize)]
@@ -55,9 +58,12 @@ pub struct ProcessedImage {
 }
 
 
-fn output_image_path(input_path: &Path, output_dir: &Path, output_type: OutputType) -> std::path::PathBuf {
-    let name = input_path.file_stem().unwrap();
-    let mut result_path = output_dir.join(name);
+fn output_image_path(input_path: &Path, output_dir: &Path, output_type: OutputType, index: Option<usize>) -> std::path::PathBuf {
+    let stem: std::ffi::OsString = match index {
+        Some(n) => n.to_string().into(),
+        None => input_path.file_stem().unwrap().to_owned(),
+    };
+    let mut result_path = output_dir.join(stem);
     match output_type {
         OutputType::Jpg => result_path.set_extension("jpeg"),
         OutputType::Webp => result_path.set_extension("webp"),
@@ -65,12 +71,22 @@ fn output_image_path(input_path: &Path, output_dir: &Path, output_type: OutputTy
     result_path
 }
 
-fn create_thumbnail(img: &VipsImage, app: &VipsApp, output_type: OutputType, output_dir: &Path, image_path: &Path) {
-    let output_path = output_image_path(image_path, output_dir.join("thumbnails").as_path(), output_type);
+fn create_thumbnail(img: &VipsImage, app: &VipsApp, output_type: OutputType, output_dir: &Path, image_path: &Path, index: Option<usize>) {
+    let output_path = output_image_path(image_path, output_dir.join("thumbnails").as_path(), output_type, index);
     if output_path.exists() {
         return;
     }
-    match ops::thumbnail_image(img, 200) {
+    // For panoramas (aspect ratio > 2:1), scale by height so the thumbnail isn't tiny.
+    // thumbnail_image fits the longest side to the given size, so a wide panorama would
+    // produce a tiny thumbnail; instead use resize to scale by height.
+    let aspect = img.get_width() as f64 / img.get_height() as f64;
+    let result = if aspect > 2.0 {
+        let scale = 400.0 / img.get_height() as f64;
+        ops::resize(img, scale)
+    } else {
+        ops::thumbnail_image(img, 200)
+    };
+    match result {
         Ok(result) => save_to_disk(&result, app, output_type, output_path.to_str().unwrap()),
         Err(_) => eprintln!("thumbnail error: {}", app.error_buffer().unwrap()),
     }
@@ -81,19 +97,18 @@ fn save_to_disk(image: &VipsImage, app: &VipsApp, output_type: OutputType, outpu
     // without going through the options structs, which contain fields (target-size)
     // that older libvips builds don't recognise.
     let path_with_opts = match output_type {
-        OutputType::Jpg => format!("{}[Q=90,interlace]", output_path_str),
-        OutputType::Webp => format!("{}[Q=90]", output_path_str),
+        OutputType::Jpg => format!("{}[Q=90,interlace,strip]", output_path_str),
+        OutputType::Webp => format!("{}[Q=90,strip]", output_path_str),
     };
     if let Err(_) = image.image_write_to_file(&path_with_opts) {
         eprintln!("save error: {}", app.error_buffer().unwrap());
     }
 }
 
-pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsApp, output_dir: &Path) -> Option<ProcessedImage> {
+pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsApp, output_dir: &Path, index: usize) -> Option<ProcessedImage> {
     let file_path_str = file_path.to_str()?;
-    let output_path = output_image_path(file_path, output_dir, options.format);
-    let magic_number = 1280i32;
-
+    let rename_index = if options.rename_to_numbers { Some(index) } else { None };
+    let output_path = output_image_path(file_path, output_dir, options.format, rename_index);
     let mut image = match VipsImage::new_from_file(file_path_str) {
         Ok(img) => img,
         Err(_) => {
@@ -102,12 +117,15 @@ pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsAp
         }
     };
 
-    create_thumbnail(&image, app, options.format, output_dir, file_path);
+    create_thumbnail(&image, app, options.format, output_dir, file_path, rename_index);
 
     let orientation = image.get_orientation();
     let is_portrait = matches!(orientation, 5 | 6 | 7 | 8);
 
-    // Fix: use floating-point division (original code used integer division, always producing 0)
+    // Use a larger cap for panoramas (aspect > 2:1) so they retain more detail.
+    let aspect = image.get_width() as f64 / image.get_height() as f64;
+    let magic_number = if !is_portrait && aspect > 2.0 { 2560i32 } else { 1280i32 };
+
     let scale: f64 = if is_portrait {
         if image.get_height() > magic_number {
             magic_number as f64 / image.get_height() as f64

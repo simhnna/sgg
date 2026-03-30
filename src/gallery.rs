@@ -122,17 +122,15 @@ pub fn process_dir(
 
     let mut original_image_files: Vec<PathBuf> = Vec::new();
 
-    for entry in files {
-        if !is_image_file(&entry.path()) {
-            continue;
-        }
+    let image_files: Vec<_> = files.into_iter().filter(|e| is_image_file(&e.path())).collect();
+    for (index, entry) in image_files.into_iter().enumerate() {
         let file_path = entry.path();
         if options.zip_originals {
             original_image_files.push(file_path.clone());
         }
         let path_str = file_path.to_str().unwrap_or("").to_string();
         progress.start(&path_str);
-        let img = processing::convert_image(file_path.as_path(), options, app, output_path);
+        let img = processing::convert_image(file_path.as_path(), options, app, output_path, index + 1);
         progress.stop(&path_str);
         if let Some(img) = img {
             album.images.push(img);
