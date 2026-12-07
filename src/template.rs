@@ -82,9 +82,11 @@ pub fn template_album(album: &AlbumContext, target: &Path, template_dir: Option<
     let bundled = include_str!("./assets/album.html.hbs");
     let templ = resolve_asset_str("album.html.hbs", template_dir, bundled);
     let mut tera = Tera::default();
-    tera.add_raw_template("album", &templ).unwrap();
+    // The ".html" suffix enables Tera's HTML autoescaping, so directory names
+    // containing characters like `<`, `&` or `"` are rendered safely.
+    tera.add_raw_template("album.html", &templ).unwrap();
     let target_file = File::create(target.join("index.html")).unwrap();
-    tera.render_to("album", &tera::Context::from_serialize(album).unwrap(), target_file).unwrap();
+    tera.render_to("album.html", &tera::Context::from_serialize(album).unwrap(), target_file).unwrap();
 }
 
 /// Extract all bundled templates and assets to `target` directory so users can customize them.
@@ -173,12 +175,19 @@ mod tests {
     }
 
     #[test]
-    fn titles_are_not_autoescaped() {
-        // The template is registered as "album" (no .html suffix), so Tera does
-        // not autoescape. This pins the existing behaviour across Tera upgrades.
-        let ctx = AlbumContext { title: "a<i>&\"x".into(), ..album() };
+    fn titles_are_html_escaped() {
+        let ctx = AlbumContext {
+            title: "a<i>&\"x".into(),
+            parent: "<b>Root</b>".into(),
+            albums: vec![AlbumInfo { slug: "s&t".into(), title: "<script>".into(), cover_image: String::new() }],
+            ..album()
+        };
         let html = render(&ctx, None);
-        assert!(html.contains("<title>a<i>&\"x</title>"));
+        assert!(html.contains("<title>a&lt;i&gt;&amp;&quot;x</title>"), "page title must be escaped");
+        assert!(html.contains(r#"<a href="..">&lt;b&gt;Root&lt;/b&gt;</a>"#), "parent breadcrumb must be escaped");
+        assert!(html.contains(r#"href="s&amp;t""#), "album slug must be escaped");
+        assert!(html.contains("&lt;script&gt;"), "album card title must be escaped");
+        assert!(!html.contains("<i>") && !html.contains("<b>") && !html.contains("<script>"));
     }
 
     #[test]
