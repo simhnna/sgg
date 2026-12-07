@@ -100,7 +100,7 @@ fn save_to_disk(image: &VipsImage, app: &VipsApp, output_type: OutputType, outpu
         OutputType::Jpg => format!("{}[Q=90,interlace,strip]", output_path_str),
         OutputType::Webp => format!("{}[Q=90,strip]", output_path_str),
     };
-    if let Err(_) = image.image_write_to_file(&path_with_opts) {
+    if image.image_write_to_file(&path_with_opts).is_err() {
         eprintln!("save error: {}", app.error_buffer().unwrap());
     }
 }
