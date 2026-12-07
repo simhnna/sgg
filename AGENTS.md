@@ -89,8 +89,14 @@ AlbumContext {
 
 ## Dependencies
 
-- `clap 4` — CLI parsing (derive feature)
-- `libvips 1.5` — image processing
+- `clap 4.6` — CLI parsing (derive feature)
+- `libvips 2.3` — image processing
 - `serde 1` — serialization for template context
-- `tera 1` — HTML templating
-- `zip 2` — zip archive creation for download feature
+- `tera 2` — HTML templating
+- `zip 9` — zip archive creation for download feature
+- `tempfile 3` (dev) — temp dirs for tests
+
+## Tests
+
+`cargo test` — unit tests live in `#[cfg(test)]` modules in `gallery.rs`, `template.rs`, `processing.rs`.
+libvips tests must call the shared `app()` helper before any libvips op (concurrent use during init segfaults).
