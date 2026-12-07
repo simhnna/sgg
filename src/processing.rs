@@ -184,3 +184,119 @@ pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsAp
 
     Some(result)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::OnceLock;
+
+    /// Initialise libvips once per test process. `VipsApp`'s Drop calls
+    /// `vips_shutdown`, so the instance is kept alive for the whole run.
+    /// Tests must call this *before* any other libvips operation: using libvips
+    /// while another test thread is still initialising it segfaults.
+    fn app() -> &'static VipsApp {
+        static APP: OnceLock<VipsApp> = OnceLock::new();
+        APP.get_or_init(|| VipsApp::new("sgg-test", false).expect("init libvips"))
+    }
+
+    fn options(format: OutputType, rename_to_numbers: bool) -> ProcessingOptions {
+        ProcessingOptions {
+            input: String::new(),
+            output: String::new(),
+            format,
+            concurrency: 1,
+            lines: true,
+            zip_originals: false,
+            zip_scaled: false,
+            template: None,
+            rename_to_numbers,
+        }
+    }
+
+    fn make_image(dir: &Path, name: &str, w: i32, h: i32) -> std::path::PathBuf {
+        let path = dir.join(name);
+        let img = ops::black(w, h).unwrap();
+        img.image_write_to_file(path.to_str().unwrap()).unwrap();
+        path
+    }
+
+    fn dims(path: &Path) -> (i32, i32) {
+        let img = VipsImage::new_from_file(path.to_str().unwrap()).unwrap();
+        (img.get_width(), img.get_height())
+    }
+
+    #[test]
+    fn output_path_uses_stem_or_index() {
+        let out = Path::new("/out");
+        assert_eq!(output_image_path(Path::new("/in/photo.JPG"), out, OutputType::Webp, None), Path::new("/out/photo.webp"));
+        assert_eq!(output_image_path(Path::new("/in/photo.png"), out, OutputType::Jpg, None), Path::new("/out/photo.jpeg"));
+        assert_eq!(output_image_path(Path::new("/in/photo.png"), out, OutputType::Webp, Some(7)), Path::new("/out/7.webp"));
+    }
+
+    #[test]
+    fn scales_images_and_thumbnails() {
+        let app = app();
+        let input = tempfile::tempdir().unwrap();
+        let out = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(out.path().join("thumbnails")).unwrap();
+
+        // (name, input size, expected output size, expected thumbnail size)
+        let cases = [
+            ("landscape.png", (3000, 2000), (1280, 853), (200, 133)),
+            ("portrait.png", (800, 1600), (640, 1280), (100, 200)),
+            ("small.png", (1000, 1000), (1000, 1000), (200, 200)),
+            ("pano.png", (6000, 1000), (2560, 427), (2400, 400)),
+        ];
+        for (name, (w, h), expected, expected_thumb) in cases {
+            let src = make_image(input.path(), name, w, h);
+            let result = convert_image(&src, &options(OutputType::Webp, false), app, out.path(), 1).unwrap();
+            let stem = name.trim_end_matches(".png");
+            let file_name = format!("{stem}.webp");
+            assert_eq!(result.file_name, file_name);
+            assert_eq!((result.image_width, result.image_height), expected, "{name} metadata");
+            assert_eq!(dims(&out.path().join(&file_name)), expected, "{name} output");
+            assert_eq!(dims(&out.path().join("thumbnails").join(&file_name)), expected_thumb, "{name} thumbnail");
+            assert!((result.ratio - w as f32 / h as f32).abs() < 1e-6);
+            assert!((result.flex_basis - 200.0 * result.ratio).abs() < 1e-3);
+        }
+    }
+
+    #[test]
+    fn jpg_output_and_numeric_renaming() {
+        let app = app();
+        let input = tempfile::tempdir().unwrap();
+        let out = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(out.path().join("thumbnails")).unwrap();
+        let src = make_image(input.path(), "photo.png", 400, 300);
+
+        let result = convert_image(&src, &options(OutputType::Jpg, true), app, out.path(), 3).unwrap();
+        assert_eq!(result.file_name, "3.jpeg");
+        let loaded = VipsImage::new_from_file(out.path().join("3.jpeg").to_str().unwrap()).unwrap();
+        assert_eq!((loaded.get_width(), loaded.get_height()), (400, 300));
+        assert!(out.path().join("thumbnails/3.jpeg").is_file());
+    }
+
+    #[test]
+    fn existing_output_is_not_reprocessed() {
+        let app = app();
+        let input = tempfile::tempdir().unwrap();
+        let out = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(out.path().join("thumbnails")).unwrap();
+        let src = make_image(input.path(), "photo.png", 400, 300);
+        std::fs::write(out.path().join("photo.webp"), b"cached").unwrap();
+
+        let result = convert_image(&src, &options(OutputType::Webp, false), app, out.path(), 1).unwrap();
+        assert_eq!((result.image_width, result.image_height), (400, 300));
+        assert_eq!(std::fs::read(out.path().join("photo.webp")).unwrap(), b"cached");
+    }
+
+    #[test]
+    fn unreadable_input_returns_none() {
+        let app = app();
+        let input = tempfile::tempdir().unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let bogus = input.path().join("broken.jpg");
+        std::fs::write(&bogus, b"not an image").unwrap();
+        assert!(convert_image(&bogus, &options(OutputType::Webp, false), app, out.path(), 1).is_none());
+    }
+}

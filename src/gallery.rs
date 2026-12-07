@@ -187,3 +187,54 @@ fn create_zip(file_paths: &[PathBuf], zip_path: &Path) {
     }
     let _ = zip.finish();
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+
+    #[test]
+    fn recognises_image_extensions_case_insensitively() {
+        for name in ["a.jpg", "a.JPEG", "a.png", "a.webp", "a.tiff", "a.TIF", "a.heic", "a.heif", "a.avif"] {
+            assert!(is_image_file(Path::new(name)), "{name} should be an image");
+        }
+        for name in ["a.txt", "a.gif", "a", "jpg", "a.jpg.bak", ".hidden"] {
+            assert!(!is_image_file(Path::new(name)), "{name} should not be an image");
+        }
+    }
+
+    #[test]
+    fn counts_images_recursively() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join("sub/deeper")).unwrap();
+        for f in ["a.jpg", "b.png", "notes.txt", "sub/c.webp", "sub/deeper/d.JPG", "sub/deeper/e.md"] {
+            fs::write(root.join(f), b"x").unwrap();
+        }
+        assert_eq!(count_images(root.to_str().unwrap()), 4);
+        assert_eq!(count_images("/nonexistent/sgg/path"), 0);
+    }
+
+    #[test]
+    fn create_zip_stores_files_by_basename() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = dir.path().join("a.webp");
+        let b = dir.path().join("nested").join("b.webp");
+        fs::create_dir_all(b.parent().unwrap()).unwrap();
+        fs::write(&a, b"alpha").unwrap();
+        fs::write(&b, b"bravo").unwrap();
+        let zip_path = dir.path().join("out.zip");
+
+        create_zip(&[a, b], &zip_path);
+
+        let mut archive = zip::ZipArchive::new(fs::File::open(&zip_path).unwrap()).unwrap();
+        assert_eq!(archive.len(), 2);
+        for (name, expected) in [("a.webp", "alpha"), ("b.webp", "bravo")] {
+            let mut entry = archive.by_name(name).unwrap();
+            assert_eq!(entry.compression(), zip::CompressionMethod::Stored);
+            let mut content = String::new();
+            entry.read_to_string(&mut content).unwrap();
+            assert_eq!(content, expected);
+        }
+    }
+}

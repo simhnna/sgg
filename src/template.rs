@@ -107,3 +107,107 @@ pub fn extract_templates(target: &Path) {
     write_str("ps.css", include_str!("./assets/ps.css"));
     write_str("ps.esm.min.js", include_str!("./assets/ps.esm.min.js"));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn image(file_name: &str, ratio: f32) -> ProcessedImage {
+        ProcessedImage {
+            ratio,
+            flex_basis: 200.0 * ratio,
+            image_width: 1280,
+            image_height: 853,
+            name: String::new(),
+            file_name: file_name.to_string(),
+            thumbnail: file_name.to_string(),
+        }
+    }
+
+    fn album() -> AlbumContext {
+        AlbumContext {
+            title: "Holiday".into(),
+            parent: "Root".into(),
+            archive_originals: "Holiday-originals.zip".into(),
+            archive_scaled: String::new(),
+            static_prefix: "../static".into(),
+            images: vec![image("a.webp", 1.5)],
+            albums: vec![AlbumInfo { slug: "beach".into(), title: "beach".into(), cover_image: "1.webp".into() }],
+        }
+    }
+
+    fn render(album: &AlbumContext, template_dir: Option<&Path>) -> String {
+        let dir = tempfile::tempdir().unwrap();
+        template_album(album, dir.path(), template_dir);
+        std::fs::read_to_string(dir.path().join("index.html")).unwrap()
+    }
+
+    #[test]
+    fn renders_album_page() {
+        let html = render(&album(), None);
+        assert!(html.contains("<title>Holiday</title>"));
+        assert!(html.contains(r#"<a href="..">Root</a>"#));
+        assert!(html.contains(r#"href="../static/main.css""#));
+        assert!(html.contains("import PhotoSwipeLightbox from '../static/ps-light.esm.min.js'"));
+        assert!(html.contains(r#"<a class="btn" href="Holiday-originals.zip">Download Originals</a>"#));
+        assert!(!html.contains("Download</a>"), "scaled download button must be hidden when empty");
+        assert!(html.contains(r#"src="beach/thumbnails/1.webp""#));
+        assert!(html.contains(r#"data-pswp-width="1280" data-pswp-height="853" href="a.webp""#));
+        assert!(html.contains("flex-grow: 1.5; flex-basis: 300"));
+    }
+
+    #[test]
+    fn renders_root_album_without_parent_images_or_buttons() {
+        let ctx = AlbumContext {
+            parent: String::new(),
+            archive_originals: String::new(),
+            static_prefix: "./static".into(),
+            images: vec![],
+            ..album()
+        };
+        let html = render(&ctx, None);
+        assert!(!html.contains(r#"<a href="..">"#));
+        assert!(!html.contains("download-btns"));
+        assert!(!html.contains("id=\"gallery\""));
+        assert!(!html.contains("PhotoSwipeLightbox"));
+    }
+
+    #[test]
+    fn titles_are_not_autoescaped() {
+        // The template is registered as "album" (no .html suffix), so Tera does
+        // not autoescape. This pins the existing behaviour across Tera upgrades.
+        let ctx = AlbumContext { title: "a<i>&\"x".into(), ..album() };
+        let html = render(&ctx, None);
+        assert!(html.contains("<title>a<i>&\"x</title>"));
+    }
+
+    #[test]
+    fn custom_template_overrides_bundled() {
+        let tpl = tempfile::tempdir().unwrap();
+        std::fs::write(tpl.path().join("album.html.hbs"), "custom {{ title }} {{ images | length }}").unwrap();
+        assert_eq!(render(&album(), Some(tpl.path())), "custom Holiday 1");
+    }
+
+    #[test]
+    fn extracted_templates_round_trip_through_copy_assets() {
+        let tpl = tempfile::tempdir().unwrap();
+        extract_templates(tpl.path());
+        for f in ["album.html.hbs", "album.css", "album.js", "main.css", "placeholder.png",
+                  "ps-light.esm.min.js", "ps.css", "ps.esm.min.js"] {
+            assert!(tpl.path().join(f).is_file(), "{f} not extracted");
+        }
+
+        std::fs::write(tpl.path().join("main.css"), "/* custom */").unwrap();
+        let out = tempfile::tempdir().unwrap();
+        copy_assets(out.path(), Some(tpl.path()));
+        let static_dir = out.path().join("static");
+        assert_eq!(std::fs::read_to_string(static_dir.join("main.css")).unwrap(), "/* custom */");
+        assert_eq!(
+            std::fs::read_to_string(static_dir.join("album.css")).unwrap(),
+            include_str!("./assets/album.css")
+        );
+        assert_eq!(std::fs::read(static_dir.join("placeholder.png")).unwrap(),
+                   include_bytes!("./assets/placeholder.png"));
+        assert!(!static_dir.join("album.html.hbs").exists());
+    }
+}
