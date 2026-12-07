@@ -123,6 +123,7 @@ mod tests {
             name: String::new(),
             file_name: file_name.to_string(),
             thumbnail: file_name.to_string(),
+            original: String::new(),
         }
     }
 
@@ -156,6 +157,17 @@ mod tests {
         assert!(html.contains(r#"src="beach/thumbnails/1.webp""#));
         assert!(html.contains(r#"data-pswp-width="1280" data-pswp-height="853" href="a.webp""#));
         assert!(html.contains("flex-grow: 1.5; flex-basis: 300"));
+        assert!(!html.contains("data-original="), "no original link unless enabled");
+    }
+
+    #[test]
+    fn renders_original_download_link() {
+        let mut img = image("a.webp", 1.5);
+        img.original = "originals/a b&c.JPG".into();
+        let ctx = AlbumContext { images: vec![img], ..album() };
+        let html = render(&ctx, None);
+        assert!(html.contains(r#"href="a.webp" data-original="originals/a b&amp;c.JPG">"#));
+        assert!(html.contains("name: 'download-original'"));
     }
 
     #[test]

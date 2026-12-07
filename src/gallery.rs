@@ -132,7 +132,12 @@ pub fn process_dir(
         progress.start(&path_str);
         let img = processing::convert_image(file_path.as_path(), options, app, output_path, index + 1);
         progress.stop(&path_str);
-        if let Some(img) = img {
+        if let Some(mut img) = img {
+            if options.download_originals {
+                if let Some(original) = copy_original(&file_path, output_path) {
+                    img.original = original;
+                }
+            }
             album.images.push(img);
         }
     }
@@ -158,6 +163,27 @@ pub fn process_dir(
 
     album
 }
+
+/// Copy an original image into `<output_dir>/originals/` and return its path relative to
+/// the album page. Skips copying if an identically sized file already exists there.
+fn copy_original(file_path: &Path, output_dir: &Path) -> Option<String> {
+    let file_name = file_path.file_name()?.to_str()?;
+    let originals_dir = output_dir.join(ORIGINALS_DIR);
+    let target = originals_dir.join(file_name);
+    let up_to_date = match (fs::metadata(file_path), fs::metadata(&target)) {
+        (Ok(src), Ok(dst)) => src.len() == dst.len(),
+        _ => false,
+    };
+    if !up_to_date {
+        if let Err(e) = fs::create_dir_all(&originals_dir).and_then(|_| fs::copy(file_path, &target)) {
+            eprintln!("error copying original {}: {}", file_path.display(), e);
+            return None;
+        }
+    }
+    Some(format!("{}/{}", ORIGINALS_DIR, file_name))
+}
+
+const ORIGINALS_DIR: &str = "originals";
 
 fn create_zip(file_paths: &[PathBuf], zip_path: &Path) {
     let zip_file = match fs::File::create(zip_path) {
@@ -213,6 +239,24 @@ mod tests {
         }
         assert_eq!(count_images(root.to_str().unwrap()), 4);
         assert_eq!(count_images("/nonexistent/sgg/path"), 0);
+    }
+
+    #[test]
+    fn copy_original_copies_into_originals_dir() {
+        let src = tempfile::tempdir().unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let photo = src.path().join("Photo 1.JPG");
+        fs::write(&photo, b"raw").unwrap();
+
+        assert_eq!(copy_original(&photo, out.path()).as_deref(), Some("originals/Photo 1.JPG"));
+        assert_eq!(fs::read(out.path().join("originals/Photo 1.JPG")).unwrap(), b"raw");
+
+        // Changed source (different size) is re-copied.
+        fs::write(&photo, b"changed").unwrap();
+        copy_original(&photo, out.path()).unwrap();
+        assert_eq!(fs::read(out.path().join("originals/Photo 1.JPG")).unwrap(), b"changed");
+
+        assert!(copy_original(&src.path().join("missing.jpg"), out.path()).is_none());
     }
 
     #[test]

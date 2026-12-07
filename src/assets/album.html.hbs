@@ -50,7 +50,8 @@
         <ul class="photo-grid" id="gallery">
             {%- for img in images %}
             <li style="flex-grow: {{img.ratio}}; flex-basis: {{img.flex_basis}}px;">
-                <a data-pswp-width="{{img.image_width}}" data-pswp-height="{{img.image_height}}" href="{{img.file_name}}">
+                <a data-pswp-width="{{img.image_width}}" data-pswp-height="{{img.image_height}}" href="{{img.file_name}}"
+                   {%- if img.original %} data-original="{{img.original}}"{% endif %}>
                     <img alt="{{img.name}}" src="thumbnails/{{img.file_name}}" loading="lazy" class="gallery-img">
                 </a>
             </li>
@@ -80,6 +81,32 @@
             gallery: '#gallery',
             children: 'a',
             pswpModule: () => import('{{static_prefix}}/ps.esm.min.js')
+        });
+        // Per-image "download original" button in the top bar (only for images with an original).
+        lightbox.on('uiRegister', () => {
+            lightbox.pswp.ui.registerElement({
+                name: 'download-original',
+                className: 'btn pswp__download-original',
+                order: 9,
+                isButton: false,
+                tagName: 'a',
+                appendTo: 'bar',
+                html: 'Original runterladen',
+                onInit: (el, pswp) => {
+                    el.setAttribute('download', '');
+                    pswp.on('close', () => el.classList.add('pswp__download-original--closing'));
+                    pswp.on('change', () => {
+                        const original = pswp.currSlide?.data.element?.dataset.original;
+                        if (original) {
+                            el.href = original.split('/').map(encodeURIComponent).join('/');
+                            el.hidden = false;
+                        } else {
+                            el.removeAttribute('href');
+                            el.hidden = true;
+                        }
+                    });
+                }
+            });
         });
         lightbox.init();
     </script>

@@ -23,6 +23,7 @@ cargo run -- extract-templates <dir>
 | `--lines` | | false | Print one line per image instead of updating in place |
 | `--zip-originals` | | false | Create `{album}-originals.zip` per album with original images |
 | `--zip-scaled` | | false | Create `{album}-scaled.zip` per album with processed images |
+| `--download-originals` | | false | Copy originals to `{album}/originals/` and show a per-image "Original runterladen" button in the lightbox |
 | `--template` | | | Directory of custom templates/assets overriding bundled defaults |
 
 ### `extract-templates <path>`
@@ -66,6 +67,7 @@ output/
   image1.webp
   album-name-originals.zip   — if --zip-originals
   album-name-scaled.zip      — if --zip-scaled
+  originals/                 — original images, if --download-originals
   subfolder/
     index.html
     thumbnails/

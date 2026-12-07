@@ -38,6 +38,9 @@ pub struct ProcessingOptions {
     /// Generate a zip archive of scaled images for each album
     #[arg(long)]
     pub zip_scaled: bool,
+    /// Copy original images to `originals/` in each album and show a per-image download button
+    #[arg(long)]
+    pub download_originals: bool,
     /// Directory containing custom templates/assets to override bundled defaults
     #[arg(long, value_name = "TEMPLATE DIRECTORY")]
     pub template: Option<String>,
@@ -55,6 +58,8 @@ pub struct ProcessedImage {
     pub name: String,
     pub file_name: String,
     pub thumbnail: String,
+    /// Relative path to the downloadable original image (empty = no download button)
+    pub original: String,
 }
 
 
@@ -169,6 +174,7 @@ pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsAp
         name: String::new(),
         thumbnail: file_name.clone(),
         file_name,
+        original: String::new(),
     };
 
     if rename_index.is_none() && output_path.exists() {
@@ -208,6 +214,7 @@ mod tests {
             lines: true,
             zip_originals: false,
             zip_scaled: false,
+            download_originals: false,
             template: None,
             rename_to_numbers,
         }
