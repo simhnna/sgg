@@ -82,8 +82,101 @@
             children: 'a',
             pswpModule: () => import('{{static_prefix}}/ps.esm.min.js')
         });
+        // ── Deep links: "#<file stem>" opens the lightbox at that image ──────
+        const links = () => Array.from(document.querySelectorAll('#gallery a'));
+        const stem = (href) => href.replace(/\.[^./]*$/, '');
+        const slideStem = (pswp) => {
+            const href = pswp.currSlide?.data.element?.getAttribute('href');
+            return href ? stem(href) : null;
+        };
+        const hashStem = () => {
+            try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; }
+        };
+        const indexForHash = () => {
+            const s = hashStem();
+            return s ? links().findIndex(a => stem(a.getAttribute('href')) === s) : -1;
+        };
+        const urlWithoutHash = () => location.pathname + location.search;
+        const deepLink = (pswp) => {
+            const s = slideStem(pswp);
+            return location.href.split('#')[0] + (s ? '#' + encodeURIComponent(s) : '');
+        };
+        const openFromHash = () => {
+            const index = indexForHash();
+            if (index < 0) return;
+            if (window.pswp) {
+                window.pswp.goTo(index);
+            } else {
+                // Bring the thumbnail into view so the zoom animation starts/ends at it.
+                links()[index].scrollIntoView({ block: 'center' });
+                lightbox.loadAndOpen(index);
+            }
+        };
+        lightbox.on('change', () => {
+            const s = slideStem(lightbox.pswp);
+            if (s) history.replaceState(null, '', '#' + encodeURIComponent(s));
+        });
+        lightbox.on('close', () => history.replaceState(null, '', urlWithoutHash()));
+        window.addEventListener('hashchange', openFromHash);
+
+        async function copyText(text) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return true;
+            } catch {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                (document.querySelector('.pswp') || document.body).appendChild(ta);
+                ta.select();
+                let ok = false;
+                try { ok = document.execCommand('copy'); } catch { ok = false; }
+                ta.remove();
+                return ok;
+            }
+        }
+        // Native share sheet on touch devices, clipboard elsewhere.
+        const useShare = typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches;
+        const linkIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></g></svg>';
+        const linkLabel = useShare ? 'Link teilen' : 'Link kopieren';
+
         // Per-image "download original" button in the top bar (only for images with an original).
         lightbox.on('uiRegister', () => {
+            lightbox.pswp.ui.registerElement({
+                name: 'copy-link',
+                className: 'btn pswp__copy-link',
+                order: 8,
+                isButton: false,
+                tagName: 'button',
+                appendTo: 'bar',
+                html: linkIcon + '<span>' + linkLabel + '</span>',
+                onInit: (el, pswp) => {
+                    el.type = 'button';
+                    el.title = linkLabel;
+                    pswp.on('close', () => el.classList.add('pswp__copy-link--closing'));
+                },
+                onClick: async (event, el, pswp) => {
+                    const url = deepLink(pswp);
+                    if (useShare) {
+                        try { await navigator.share({ title: document.title, url }); } catch { /* cancelled */ }
+                        return;
+                    }
+                    const label = el.querySelector('span');
+                    if (await copyText(url)) {
+                        label.textContent = 'Link kopiert ✓';
+                        el.classList.add('pswp__copy-link--copied');
+                        clearTimeout(el._resetTimer);
+                        el._resetTimer = setTimeout(() => {
+                            label.textContent = linkLabel;
+                            el.classList.remove('pswp__copy-link--copied');
+                        }, 2000);
+                    } else {
+                        window.prompt('Link:', url);
+                    }
+                }
+            });
             lightbox.pswp.ui.registerElement({
                 name: 'download-original',
                 className: 'btn pswp__download-original',
@@ -109,6 +202,7 @@
             });
         });
         lightbox.init();
+        openFromHash();
     </script>
     {%- endif %}
 </body>

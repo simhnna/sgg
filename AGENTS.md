@@ -55,6 +55,7 @@ src/
 - **Output formats:** webp (default, Q=90) or jpg (Q=90, interlaced)
 - **Template engine:** Tera (Handlebars-like syntax)
 - **Static assets** are written once to `output/static/`; nested albums reference them via `../static`, `../../static`, etc. (ES module imports require relative paths with `./` or `../` prefix)
+- **Deep links:** the lightbox keeps `#<file stem>` (e.g. `#IMG_1234`) in the URL via `history.replaceState`; on load/`hashchange` a matching fragment opens the lightbox at that image. A "Link kopieren" top-bar button copies the URL (clipboard API → `execCommand` → `prompt` fallback); on coarse-pointer devices with `navigator.share` it's "Link teilen" and opens the native share sheet. Pure JS in `album.html.hbs`, always on.
 - **Caching:** processing skips files that already exist in output
 
 ## Output Structure

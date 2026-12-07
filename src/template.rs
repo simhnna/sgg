@@ -173,6 +173,16 @@ mod tests {
     }
 
     #[test]
+    fn renders_deep_link_support() {
+        let html = render(&album(), None);
+        assert!(html.contains("name: 'copy-link'"), "lightbox must offer a copy-link button");
+        assert!(html.contains("'Link kopieren'") && html.contains("'Link teilen'"));
+        assert!(html.contains("navigator.share"), "mobile uses native share sheet");
+        assert!(html.contains("lightbox.init();\n        openFromHash();"), "deep link opens lightbox on load");
+        assert!(html.contains("addEventListener('hashchange', openFromHash)"));
+    }
+
+    #[test]
     fn renders_root_album_without_parent_images_or_buttons() {
         let ctx = AlbumContext {
             parent: String::new(),

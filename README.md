@@ -74,6 +74,10 @@ With download archives and jpg output:
 sgg generate -i ~/Pictures -o ~/gallery --format jpg --zip-originals --zip-scaled
 ```
 
+### Deep links to images
+
+While an image is open in the full-screen view, the page URL carries the image's file name (without extension) as fragment, e.g. `https://example.com/holiday/#IMG_1234`. Opening such a URL shows the gallery directly in the full-screen view of that image. The "Link kopieren" button in the full-screen view copies this link to the clipboard (on touch devices it is "Link teilen" and opens the native share sheet).
+
 ### Customizing templates
 
 Extract the bundled templates to a directory, edit what you want, then pass the directory with `--template`:
