@@ -4,6 +4,7 @@ use clap::{Parser, Subcommand};
 use crate::processing::ProcessingOptions;
 
 pub mod gallery;
+pub mod numbering;
 pub mod processing;
 pub mod progress;
 pub mod template;

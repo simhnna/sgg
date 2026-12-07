@@ -72,6 +72,9 @@ h2 {
 }
 
 .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     padding: 8px 18px;
     background: var(--accent);
     color: #fff;
@@ -80,6 +83,12 @@ h2 {
     font-weight: 500;
     transition: background 0.15s;
     white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.btn svg {
+    width: 1em;
+    height: 1em;
     flex-shrink: 0;
 }
 

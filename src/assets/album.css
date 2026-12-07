@@ -66,7 +66,7 @@
     padding: 0;
     list-style: none;
     margin: 0;
-    gap: 3px;
+    gap: 10px;
 }
 
 .photo-grid > li {
@@ -104,4 +104,50 @@
     flex-grow: 1.33;
     overflow: hidden;
     height: 0;
+}
+
+/* ── Lightbox: per-image "copy/share link" button ────────────────── */
+
+.pswp__copy-link {
+    align-self: center;
+    margin-right: 8px;
+    border: 0;
+    cursor: pointer;
+    font-family: inherit;
+    line-height: inherit;
+}
+
+.pswp__copy-link--copied,
+.pswp__copy-link--copied:hover {
+    background: #2e7d32;
+}
+
+/* ── Lightbox: per-image "download original" button ──────────────── */
+
+.pswp__download-original {
+    align-self: center;
+    margin-right: 8px;
+}
+
+.pswp__download-original[hidden] {
+    display: none;
+}
+
+/* The top bar fades with PhotoSwipe's UI toggle (tap on image). Keep the bar
+   itself visible and fade only the other controls, so the download button is
+   always shown while an image is open. */
+.pswp .pswp__top-bar {
+    opacity: 1;
+}
+
+.pswp .pswp__top-bar > * {
+    transition: opacity var(--pswp-transition-duration, 333ms) cubic-bezier(0.4, 0, 0.22, 1),
+                background 0.15s;
+}
+
+.pswp:not(.pswp--ui-visible) .pswp__top-bar > :not(.pswp__download-original):not(.pswp__copy-link),
+.pswp .pswp__top-bar > .pswp__download-original--closing,
+.pswp .pswp__top-bar > .pswp__copy-link--closing {
+    opacity: 0;
+    pointer-events: none;
 }
