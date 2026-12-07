@@ -20,10 +20,10 @@
             {%- if archive_originals or archive_scaled %}
             <div class="download-btns">
                 {%- if archive_originals %}
-                <a class="btn" href="{{archive_originals}}">Alle Originale als ZIP-Datei runterladen</a>
+                <a class="btn" href="{{archive_originals}}"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10l5 5l5-5"/></g></svg>Alle Originale als ZIP-Datei runterladen</a>
                 {%- endif %}
                 {%- if archive_scaled %}
-                <a class="btn" href="{{archive_scaled}}">Download</a>
+                <a class="btn" href="{{archive_scaled}}"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10l5 5l5-5"/></g></svg>Download</a>
                 {%- endif %}
             </div>
             {%- endif %}
@@ -91,7 +91,7 @@
                 isButton: false,
                 tagName: 'a',
                 appendTo: 'bar',
-                html: 'Original runterladen',
+                html: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10l5 5l5-5"/></g></svg>Original runterladen',
                 onInit: (el, pswp) => {
                     el.setAttribute('download', '');
                     pswp.on('close', () => el.classList.add('pswp__download-original--closing'));

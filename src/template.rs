@@ -152,7 +152,9 @@ mod tests {
         assert!(html.contains(r#"<a href="..">Root</a>"#));
         assert!(html.contains(r#"href="../static/main.css""#));
         assert!(html.contains("import PhotoSwipeLightbox from '../static/ps-light.esm.min.js'"));
-        assert!(html.contains(r#"<a class="btn" href="Holiday-originals.zip">Alle Originale als ZIP-Datei runterladen</a>"#));
+        assert!(html.contains(r#"<a class="btn" href="Holiday-originals.zip"><svg"#), "originals download button must show the icon");
+        assert!(html.contains("Alle Originale als ZIP-Datei runterladen</a>"));
+        assert!(html.contains(r#"html: '<svg"#), "lightbox download button must show the icon");
         assert!(!html.contains("Download</a>"), "scaled download button must be hidden when empty");
         assert!(html.contains(r#"src="beach/thumbnails/1.webp""#));
         assert!(html.contains(r#"data-pswp-width="1280" data-pswp-height="853" href="a.webp""#));
