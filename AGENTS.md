@@ -25,6 +25,7 @@ cargo run -- extract-templates <dir>
 | `--zip-scaled` | | false | Create `{album}-scaled.zip` per album with processed images |
 | `--download-originals` | | false | Copy originals to `{album}/originals/` and show a per-image "Original runterladen" button in the lightbox |
 | `--template` | | | Directory of custom templates/assets overriding bundled defaults |
+| `--rename-to-numbers` | | false | Name output files `1.webp`, `2.webp`, … using stable per-album numbers from `.sgg-numbers` |
 
 ### `extract-templates <path>`
 
@@ -38,6 +39,7 @@ src/
   processing.rs    — ProcessingOptions (clap), ProcessedImage, image scaling/conversion
   gallery.rs       — Directory traversal, image processing loop, zip creation
   template.rs      — AlbumContext/AlbumInfo structs, Tera HTML rendering, asset copying
+  numbering.rs     — Stable per-album numbers for --rename-to-numbers (`.sgg-numbers`: `number<TAB>source name`)
   progress.rs      — CLI spinner/counter with in-place update or line-per-image mode
   assets/
     album.html.hbs — Tera template for each gallery page
@@ -56,7 +58,8 @@ src/
 - **Template engine:** Tera (Handlebars-like syntax)
 - **Static assets** are written once to `output/static/`; nested albums reference them via `../static`, `../../static`, etc. (ES module imports require relative paths with `./` or `../` prefix)
 - **Deep links:** the lightbox keeps `#<file stem>` (e.g. `#IMG_1234`) in the URL via `history.replaceState`; on load/`hashchange` a matching fragment opens the lightbox at that image. A "Link kopieren" top-bar button copies the URL (clipboard API → `execCommand` → `prompt` fallback); on coarse-pointer devices with `navigator.share` it's "Link teilen" and opens the native share sheet. Pure JS in `album.html.hbs`, always on.
-- **Caching:** processing skips files that already exist in output
+- **Caching:** processing skips files that already exist in output (with `--rename-to-numbers`: only for numbers loaded from `.sgg-numbers`, since a fresh number's file may be stale)
+- **Stable numbering:** with `--rename-to-numbers`, numbers are assigned up front per album and persisted in `{album}/.sgg-numbers`; existing entries never change, new files get max+1, removed files keep their number reserved. Display order stays sorted by source file name.
 
 ## Output Structure
 

@@ -44,7 +44,8 @@ pub struct ProcessingOptions {
     /// Directory containing custom templates/assets to override bundled defaults
     #[arg(long, value_name = "TEMPLATE DIRECTORY")]
     pub template: Option<String>,
-    /// Rename output files to sequential numbers (1.webp, 2.webp, …)
+    /// Rename output files to numbers (1.webp, 2.webp, …). Numbers stay stable across runs
+    /// (stored in `.sgg-numbers` per album), so links to images keep working.
     #[arg(long)]
     pub rename_to_numbers: bool,
 }
@@ -76,9 +77,9 @@ fn output_image_path(input_path: &Path, output_dir: &Path, output_type: OutputTy
     result_path
 }
 
-fn create_thumbnail(img: &VipsImage, app: &VipsApp, output_type: OutputType, output_dir: &Path, image_path: &Path, index: Option<usize>) {
-    let output_path = output_image_path(image_path, output_dir.join("thumbnails").as_path(), output_type, index);
-    if index.is_none() && output_path.exists() {
+fn create_thumbnail(img: &VipsImage, app: &VipsApp, output_type: OutputType, output_dir: &Path, image_path: &Path, number: Option<usize>, reuse_existing: bool) {
+    let output_path = output_image_path(image_path, output_dir.join("thumbnails").as_path(), output_type, number);
+    if reuse_existing && output_path.exists() {
         return;
     }
     // For panoramas (aspect ratio > 2:1), scale by height so the thumbnail isn't tiny.
@@ -110,10 +111,14 @@ fn save_to_disk(image: &VipsImage, app: &VipsApp, output_type: OutputType, outpu
     }
 }
 
-pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsApp, output_dir: &Path, index: usize) -> Option<ProcessedImage> {
+/// Convert one image into `output_dir`.
+///
+/// `number` names the output `{number}.{ext}` instead of using the source file
+/// stem. Existing output files are only reused (not reprocessed) when
+/// `reuse_existing` is set, i.e. when they are known to belong to this source.
+pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsApp, output_dir: &Path, number: Option<usize>, reuse_existing: bool) -> Option<ProcessedImage> {
     let file_path_str = file_path.to_str()?;
-    let rename_index = if options.rename_to_numbers { Some(index) } else { None };
-    let output_path = output_image_path(file_path, output_dir, options.format, rename_index);
+    let output_path = output_image_path(file_path, output_dir, options.format, number);
     let image = match VipsImage::new_from_file(file_path_str) {
         Ok(img) => img,
         Err(_) => {
@@ -126,7 +131,7 @@ pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsAp
     // any further processing or stripping of metadata.
     let mut image = ops::autorot(&image).unwrap_or(image);
 
-    create_thumbnail(&image, app, options.format, output_dir, file_path, rename_index);
+    create_thumbnail(&image, app, options.format, output_dir, file_path, number, reuse_existing);
 
     // After autorot the dimensions already reflect the correct orientation.
     let is_portrait = image.get_height() > image.get_width();
@@ -177,7 +182,7 @@ pub fn convert_image(file_path: &Path, options: &ProcessingOptions, app: &VipsAp
         original: String::new(),
     };
 
-    if rename_index.is_none() && output_path.exists() {
+    if reuse_existing && output_path.exists() {
         return Some(result);
     }
 
@@ -256,7 +261,7 @@ mod tests {
         ];
         for (name, (w, h), expected, expected_thumb) in cases {
             let src = make_image(input.path(), name, w, h);
-            let result = convert_image(&src, &options(OutputType::Webp, false), app, out.path(), 1).unwrap();
+            let result = convert_image(&src, &options(OutputType::Webp, false), app, out.path(), None, true).unwrap();
             let stem = name.trim_end_matches(".png");
             let file_name = format!("{stem}.webp");
             assert_eq!(result.file_name, file_name);
@@ -276,7 +281,7 @@ mod tests {
         std::fs::create_dir_all(out.path().join("thumbnails")).unwrap();
         let src = make_image(input.path(), "photo.png", 400, 300);
 
-        let result = convert_image(&src, &options(OutputType::Jpg, true), app, out.path(), 3).unwrap();
+        let result = convert_image(&src, &options(OutputType::Jpg, true), app, out.path(), Some(3), false).unwrap();
         assert_eq!(result.file_name, "3.jpeg");
         let loaded = VipsImage::new_from_file(out.path().join("3.jpeg").to_str().unwrap()).unwrap();
         assert_eq!((loaded.get_width(), loaded.get_height()), (400, 300));
@@ -292,9 +297,16 @@ mod tests {
         let src = make_image(input.path(), "photo.png", 400, 300);
         std::fs::write(out.path().join("photo.webp"), b"cached").unwrap();
 
-        let result = convert_image(&src, &options(OutputType::Webp, false), app, out.path(), 1).unwrap();
+        let result = convert_image(&src, &options(OutputType::Webp, false), app, out.path(), None, true).unwrap();
         assert_eq!((result.image_width, result.image_height), (400, 300));
         assert_eq!(std::fs::read(out.path().join("photo.webp")).unwrap(), b"cached");
+
+        // Numbered output is reused only when it is known to belong to this source.
+        std::fs::write(out.path().join("4.webp"), b"cached").unwrap();
+        convert_image(&src, &options(OutputType::Webp, true), app, out.path(), Some(4), true).unwrap();
+        assert_eq!(std::fs::read(out.path().join("4.webp")).unwrap(), b"cached");
+        convert_image(&src, &options(OutputType::Webp, true), app, out.path(), Some(4), false).unwrap();
+        assert_eq!(dims(&out.path().join("4.webp")), (400, 300), "stale numbered output must be overwritten");
     }
 
     #[test]
@@ -304,6 +316,6 @@ mod tests {
         let out = tempfile::tempdir().unwrap();
         let bogus = input.path().join("broken.jpg");
         std::fs::write(&bogus, b"not an image").unwrap();
-        assert!(convert_image(&bogus, &options(OutputType::Webp, false), app, out.path(), 1).is_none());
+        assert!(convert_image(&bogus, &options(OutputType::Webp, false), app, out.path(), None, true).is_none());
     }
 }

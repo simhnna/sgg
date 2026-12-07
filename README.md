@@ -60,7 +60,7 @@ Open `output/index.html` in a browser, or serve the output directory with any st
 | `--download-originals` | | | Add a download button for the original of each image in the full-screen view |
 | `--zip-scaled` | | | Add a download link with processed images per album |
 | `--template` | | | Directory of custom templates/assets to override bundled defaults |
-| `--rename-to-numbers` | | | Rename output files to sequential numbers (`1.webp`, `2.webp`, …). **Disables caching** — all images are reprocessed on every run |
+| `--rename-to-numbers` | | | Rename output files to numbers (`1.webp`, `2.webp`, …). Numbers are stored per album in `.sgg-numbers` and never change: new photos get the next free number, so links to existing photos keep working |
 
 ### Examples
 
